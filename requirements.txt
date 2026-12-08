@@ -1,0 +1,40 @@
+# ============================================================
+# Medical Viewer — Requirements
+# Python 3.12+
+# ============================================================
+
+# --- GUI ---
+PySide6>=6.7.0
+
+# --- Medical Imaging ---
+pydicom>=2.4.4
+SimpleITK>=2.3.1
+
+# --- Scientific Computing ---
+numpy>=1.26.0
+scipy>=1.13.0
+
+# --- Image Processing ---
+opencv-python>=4.10.0
+scikit-image>=0.23.0
+Pillow>=10.3.0          # required by export_service (ImageExporter, StackExporter)
+PyWavelets>=1.6.0       # required by scikit-image NL-Means denoising
+
+# --- 3D Rendering ---
+vtk>=9.3.0
+pyvista>=0.43.0
+
+# --- Visualization ---
+matplotlib>=3.9.0
+
+# --- Utilities ---
+loguru>=0.7.2
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+
+# --- Testing (install separately for dev) ---
+# pytest>=8.2.0
+# pytest-qt>=4.4.0
+# pytest-cov>=5.0.0
+# mypy>=1.10.0
+# ruff>=0.4.0
