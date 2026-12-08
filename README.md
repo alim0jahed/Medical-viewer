@@ -1,301 +1,474 @@
 # Medical Viewer
 
-A desktop **DICOM CT viewer** for loading, inspecting, processing and exporting CT studies, written in Python 3.12 with PySide6, pydicom, NumPy/OpenCV/scikit-image and VTK.
+A Python-based desktop application for loading, visualizing, processing, and analyzing **DICOM CT studies**.
 
-Bachelor degree project. The focus is a clean, testable architecture (layered design, event bus, interfaces, dependency injection) around real medical-imaging concepts: Hounsfield Units, anatomical planes, and window/level.
+Medical Viewer provides a modular environment for medical image visualization and processing, combining multiplanar reconstruction (MPR), Hounsfield Unit (HU) analysis, image processing, anatomical measurements, segmentation algorithms, and 3D visualization.
 
-> **Status:** work in progress. See [Feature status](#feature-status) for exactly what is wired into the UI and what exists only as a tested module.
+Built with **Python 3.12, PySide6, pydicom, NumPy, OpenCV, scikit-image, and VTK**.
 
----
-
-## Contents
-
-- [Feature status](#feature-status)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Export](#export)
-- [Configuration](#configuration)
-- [Project structure](#project-structure)
-- [Architecture](#architecture)
-- [Testing](#testing)
-- [Troubleshooting](#troubleshooting)
-- [Roadmap](#roadmap)
+> **Project type:** Bachelor's Degree Project  
+> **Status:** Work in Progress  
+> **License:** MIT
 
 ---
 
-## Feature status
+## Overview
 
-**Working in the UI**
+Medical Viewer is designed to provide a structured and extensible environment for working with medical imaging data, particularly CT scans stored in the DICOM format.
 
-| Area | What you get |
+Beyond image visualization, the project focuses on implementing core medical imaging concepts and establishing a maintainable software architecture.
+
+The application combines two main objectives:
+
+- **Medical Imaging:** DICOM data handling, HU conversion, multiplanar reconstruction, image processing, measurements, segmentation, and 3D visualization.
+- **Software Engineering:** Layered architecture, separation of concerns, event-driven communication, interfaces, dependency injection, and unit testing.
+
+## Features
+
+### 1. DICOM Data Management
+
+- Load individual DICOM files or entire directories.
+- Recursively scan directories for DICOM studies.
+- Parallel metadata scanning with configurable worker threads.
+- Lazy pixel-data loading to reduce unnecessary memory usage.
+- Automatic grouping of DICOM instances into studies and series.
+- Slice ordering based on `ImagePositionPatient`.
+- Searchable DICOM metadata and tag inspection.
+
+### 2. Image Visualization and MPR
+
+- Axial, coronal, and sagittal views.
+- Multiplanar reconstruction (MPR) in a 2×2 viewport layout.
+- Interactive window/level adjustment.
+- 16 predefined window/level presets.
+- Pan, zoom, and slice navigation.
+- HU and image-position readouts.
+
+### 3. Hounsfield Unit Processing
+
+CT pixel values are converted into Hounsfield Units using the DICOM rescale parameters:
+
+\[
+HU = PixelValue \times RescaleSlope + RescaleIntercept
+\]
+
+- Conversion into `float32` volumes.
+- HU-based image analysis.
+- HU histogram visualization.
+- Tissue classification through HU sampling.
+
+### 4. Image Processing
+
+The application provides 31 image-processing filters organized into six categories.
+
+| Category | Available Filters |
 |---|---|
-| DICOM loading | Open a folder or a single file; parallel scan (default 4 threads); metadata read first, pixel data loaded lazily when a series is selected |
-| Slice ordering | Sorted by the Z value of `ImagePositionPatient`, not by filename |
-| HU conversion | `HU = pixel * RescaleSlope + RescaleIntercept`, stored as a `float32` volume |
-| MPR viewers | Axial, coronal and sagittal slice viewers in a 2x2 grid |
-| Window / level | Right-drag in a viewer; 16 clinical presets are defined in `models/window_presets.py` |
-| Study browser, metadata | Series tree and a searchable DICOM tag panel |
-| Image processing | 31 filters in 6 categories, an auto-generated parameter UI, and a pipeline builder |
-| Measurements | Distance, angle, rectangle / ellipse / circle / polygon ROI, HU sampler |
-| Histogram | HU histogram of the current slice with the W/L band and statistics |
-| 3D view | VTK volume rendering (6 presets) and Marching Cubes surface extraction. The viewer falls back to a placeholder if VTK is missing |
-| **Export** | Slice, image stack, screenshot, STL/OBJ surface and DICOM Secondary Capture (`Ctrl+E`) |
+| Contrast Enhancement | Brightness, Contrast, Gamma, Histogram Equalization, CLAHE |
+| Noise Reduction | Gaussian, Median, Bilateral, Non-Local Means |
+| Sharpening | Unsharp Mask, Laplacian, High-Pass |
+| Edge Detection | Sobel, Scharr, Prewitt, Roberts, Canny, Laplacian of Gaussian, Gradient Magnitude |
+| Morphological Operations | Erosion, Dilation, Opening, Closing, Morphological Gradient, Top-Hat, Skeleton |
+| Thresholding | Binary, Otsu, Adaptive, Multi-Level, Normalization |
 
-**Implemented and unit-tested, but not yet connected to the UI**
+**Processing capabilities:**
+- Automatic parameter-based UI generation.
+- Individual filter execution and preview.
+- Configurable processing pipelines.
+- Sequential execution of multiple filters.
 
-| Area | State |
+### 5. Measurements and ROI Analysis
+
+Interactive tools for measuring anatomical structures and image regions.
+
+| Tool | Functionality |
 |---|---|
-| Segmentation | 5 algorithms (threshold, region growing, watershed, connected components, morphological cleanup) and a 16-label `MaskStore` exist in `segmentation/`. There is no segmentation panel and no paint/erase mode in the viewer yet |
-| Plugin framework | `plugins/plugin_manager.py` exists, but plugin discovery is not called at startup |
+| Distance | Two-point measurement in millimeters |
+| Angle | Three-point angular measurement |
+| Rectangle ROI | Area and HU statistics |
+| Ellipse ROI | Area and HU statistics |
+| Circle ROI | Area and HU statistics |
+| Polygon ROI | Area and HU statistics |
+| HU Sampler | HU value and tissue classification |
 
-**Not implemented yet**
+Measurements use the DICOM `PixelSpacing` metadata for spatial calculations.
 
-- Synchronised crosshair across the three planes
-- Window/level preset dropdown in the toolbar (presets exist, only mouse adjustment is wired)
-- Progressive loading, slice cache, background processing thread pool
-- DICOM networking (PACS C-FIND / C-MOVE); files load from local disk only
-- Packaging (PyInstaller)
+Measurement results can be exported as JSON.
 
-> The GUI layer needs PySide6 and a display. It was developed against the code and unit tests; the automated tests do not launch the GUI (see [Testing](#testing)).
+### 6. Segmentation
+
+The segmentation module contains five implemented and unit-tested algorithms:
+
+- Threshold-based segmentation
+- Region Growing
+- Watershed
+- Connected Components
+- Morphological Cleanup
+
+A `MaskStore` implementation supports up to 16 segmentation labels.
+
+**Current limitation:** The segmentation algorithms and data structures are implemented and tested but are not yet connected to the graphical interface.
+
+### 7. Histogram Analysis
+
+- HU histogram computation.
+- Histogram visualization for the current slice.
+- Window/level range visualization.
+- Statistical analysis of image intensity values.
+
+### 8. 3D Visualization
+
+Powered by VTK:
+
+- 3D volume rendering.
+- Six predefined rendering presets.
+- Marching Cubes surface extraction.
+- 3D surface visualization.
+
+The 3D viewer displays a placeholder when VTK is unavailable.
+
+### 9. Export
+
+Export functionality is available through the application interface using `Ctrl + E`.
+
+| Export Type | Supported Formats |
+|---|---|
+| Single Slice | PNG, JPEG, TIFF, BMP |
+| Image Stack | Numbered PNG/JPEG image sequences |
+| 3D Surface | STL (ASCII/Binary), OBJ |
+| DICOM Secondary Capture | DICOM (.dcm) |
+| Screenshot | PNG |
+
+Additional capabilities:
+- Window/level application before image export.
+- Background image-stack exporting with progress indication.
+- Screenshot capture including viewer overlays.
+
+---
+
+## Feature Status
+
+The following table distinguishes between features available in the graphical interface, implemented modules, and planned functionality.
+
+### Integrated into the UI
+
+| Feature | Status |
+|---|---|
+| DICOM file and folder loading | Implemented |
+| DICOM metadata inspection | Implemented |
+| Automatic slice ordering | Implemented |
+| HU conversion | Implemented |
+| Axial, coronal, sagittal visualization | Implemented |
+| Window/level adjustment | Implemented |
+| Image-processing panel | Implemented |
+| Processing pipeline builder | Implemented |
+| Measurement tools | Implemented |
+| HU histogram | Implemented |
+| 3D volume rendering | Implemented |
+| Surface extraction | Implemented |
+| Image and study export | Implemented |
+
+### Implemented and Unit-Tested (Not Yet Integrated into UI)
+
+| Feature | Status |
+|---|---|
+| Segmentation algorithms | Implemented |
+| 16-label MaskStore | Implemented |
+| Plugin management framework | Implemented |
+
+### Planned Features
+
+- Synchronized crosshair navigation across anatomical planes.
+- Window/level preset dropdown in the toolbar.
+- Segmentation panel and interactive paint/erase tools.
+- Plugin discovery during application startup.
+- Progressive loading and slice caching.
+- Background processing thread pool.
+- DICOM networking (PACS C-FIND / C-MOVE).
+- PyInstaller application packaging.
+
+---
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python 3.12+ | Core programming language |
+| PySide6 | Desktop GUI development |
+| pydicom | DICOM file handling and metadata extraction |
+| NumPy | Numerical operations and volume processing |
+| OpenCV | Image-processing operations |
+| scikit-image | Image processing and segmentation |
+| VTK | 3D rendering and surface extraction |
+| Pydantic | Data validation and modeling |
+| pytest | Unit testing |
 
 ---
 
 ## Installation
 
-Requires **Python 3.12+**.
+### Requirements
+
+- Python 3.12 or later
+- pip
+- Git
+- VTK (optional, required for 3D visualization)
+
+### 1. Clone the Repository
 
 ```bash
-cd medical_viewer
+git clone https://github.com/YOUR_USERNAME/medical-viewer.git
+cd medical-viewer
+```
 
+### 2. Create a Virtual Environment
+
+**Windows:**
+
+```bash
 python -m venv .venv
-source .venv/bin/activate          # Linux / macOS
-.venv\Scripts\activate             # Windows
+.venv\Scripts\activate
+```
 
+**Linux / macOS:**
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install Dependencies
+
+```bash
 pip install -r requirements.txt
+```
+
+### 4. Run the Application
+
+```bash
 python main.py
 ```
 
-VTK is large (~150 MB). Without it the app still runs, and the 3D quadrant shows a placeholder.
+**Note:** VTK is a relatively large dependency (approximately 150 MB). The application can run without it, but 3D visualization will be unavailable.
 
 ---
 
 ## Usage
 
-### Opening data
+### Opening a DICOM Study
 
-1. **File -> Open DICOM Folder...** (`Ctrl+O`) scans the folder and its subfolders.
-2. **File -> Open DICOM File...** (`Ctrl+Shift+O`) opens a single file.
-3. Progress shows in the status bar. Series appear in the **Study Browser**; click one to load it into the viewers.
+1. Launch the application.
+2. Select **File → Open DICOM Folder** or press `Ctrl + O`.
+3. Alternatively, select **File → Open DICOM File** or press `Ctrl + Shift + O`.
+4. Wait for the metadata scanning process to complete.
+5. Select a series from the Study Browser to load it into the viewers.
 
-### Viewer controls
+### Viewer Controls
 
 | Action | Input |
 |---|---|
-| Next / previous slice | Mouse wheel, or `Up` / `Right` and `Down` / `Left` |
-| Window / level | Right-drag (horizontal = window, vertical = level) |
-| Pan | Left-drag |
-| Zoom | Middle-drag, `Ctrl` + wheel, or `+` / `-` |
-| Reset zoom and pan | `0` |
-| Place a measurement point | `Ctrl` + left-click, using the tool chosen in the **Measurements** panel |
+| Next / Previous Slice | Mouse Wheel or Arrow Keys |
+| Window / Level | Right Mouse Button + Drag |
+| Pan | Left Mouse Button + Drag |
+| Zoom | Middle Mouse Button + Drag |
+| Zoom | `Ctrl` + Mouse Wheel |
+| Zoom In / Out | `+` / `-` |
+| Reset Zoom and Pan | `0` |
 
-The pixel readout (HU and position) is shown in the status bar.
+### Measurement Controls
 
-### Measurement tools
+1. Select a measurement tool from the Measurements panel.
+2. Hold `Ctrl` and click on the viewer to place measurement points.
+3. Complete the measurement according to the selected tool.
+4. View the calculated measurements and export results as JSON.
 
-| Tool | Clicks | Result |
-|---|---|---|
-| Distance | 2 | mm |
-| Angle | 3 (vertex is the middle point) | degrees |
-| Rectangle / Ellipse / Circle ROI | 2 | area (mm^2) and HU statistics |
-| Polygon ROI | 3+ | area (mm^2) and HU statistics |
-| HU Sampler | 1 | HU value and tissue class |
+### Image Processing
 
-Distances and areas use the `PixelSpacing` from the DICOM header. Measurements can be exported to JSON from the panel.
+1. Select a filter from the Image Processing panel.
+2. Adjust its parameters.
+3. Select **Apply Once** to preview the filter.
+4. Alternatively, add filters to the processing pipeline.
+5. Select **Run Pipeline** to execute the sequence.
 
-### Image processing
+---
 
-Pick a filter in the **Image Processing** panel, adjust its parameters, then **Apply Once** to preview it in the active viewer, or add it to the pipeline and **Run Pipeline**. Scrolling to another slice returns to the original image.
+## Project Architecture
 
-| Category | Filters |
+The application follows a layered architecture designed to separate presentation, business logic, and infrastructure concerns.
+
+```text
+Presentation Layer
+        |
+        v
+    UI (PySide6)
+        |
+        v
+   Service Layer
+        |
+        v
+    Domain Layer
+        |
+        v
+Infrastructure Layer
+```
+
+### Architectural Components
+
+| Layer | Responsibility |
 |---|---|
-| Contrast | Brightness, Contrast, Gamma, Histogram Equalisation, CLAHE |
-| Noise reduction | Gaussian, Median, Bilateral, Non-Local Means |
-| Sharpening | Unsharp Mask, Laplacian, High-Pass |
-| Edge detection | Sobel, Scharr, Prewitt, Roberts, Canny, Laplacian of Gaussian, Gradient Magnitude |
-| Morphology | Erosion, Dilation, Opening, Closing, Morphological Gradient, Top-Hat, Skeleton |
-| Thresholding | Binary, Otsu, Adaptive, Multi-Level, Normalisation |
+| Presentation | GUI components, viewers, panels, and dialogs |
+| Services | Application workflows, DICOM operations, and exports |
+| Domain | Medical imaging, processing, segmentation, measurements, and rendering |
+| Infrastructure | Configuration, logging, events, interfaces, and exceptions |
+
+### Design Principles and Patterns
+
+**Event-Driven Architecture**
+
+A typed EventBus enables communication between application modules without requiring direct dependencies. It currently supports 15 typed events.
+
+**Interface-Based Design**
+
+Abstract base classes define subsystem contracts in `core/interfaces.py`, including image filters and exporters.
+
+**Strategy Pattern and Filter Registry**
+
+Each image-processing filter is implemented as an independent class with its own parameters. The registry enables automatic discovery and parameter-based UI generation.
+
+**Dependency Injection**
+
+Application services are initialized during startup and injected into the components that require them.
+
+**Lazy Loading**
+
+DICOM metadata is scanned using `stop_before_pixels=True`. Pixel data is loaded only when the corresponding series is selected.
+
+### Qt Threading Considerations
+
+Background threads must not directly modify GUI widgets.
+
+Cross-thread UI updates use queued Qt connections through `QMetaObject.invokeMethod()` or event posting. Target methods must be decorated with `@Slot()` to ensure proper invocation.
 
 ---
 
-## Export
+## Project Structure
 
-Open with **File -> Export...** or `Ctrl+E` (enabled once a study is loaded).
-
-| Tab | Output | Notes |
-|---|---|---|
-| Single Slice | PNG, JPEG, TIFF, BMP | The current window/level is applied before saving |
-| Image Stack | Numbered series (`slice_0000.png`, ...) | Runs in a background thread with a progress bar |
-| Surface (3D) | STL (binary or ASCII), OBJ | Needs a surface extracted in the 3D viewer first |
-| DICOM SC | `.dcm` Secondary Capture | Embeds patient name and Study UID; original tags are **not** copied |
-| Screenshot | PNG | Captures the active viewer widget, including overlays |
-
-The same functionality is available without the UI:
-
-```python
-from pathlib import Path
-from services.export_service import ExportService
-
-svc = ExportService()
-svc.export_slice(volume[120], Path("out/slice.png"), window=400, level=40)
-svc.export_stack(volume, Path("out/stack"), window=1500, level=-600, extension=".jpg")
-```
-
----
-
-## Configuration
-
-Settings are read from environment variables (prefix `MV_`, nested keys separated by `__`) or a `.env` file in the project root.
-
-```env
-MV_DEBUG=true
-MV_LOGGING__LEVEL=DEBUG
-MV_DICOM__MAX_WORKERS=8
-MV_UI__THEME=dark
-```
-
-Defined in `core/config.py`. Log files rotate automatically.
-
----
-
-## Project structure
-
-```
-medical_viewer/
-├── app/                 # Bootstrap: logging, filter registration, theme, DI wiring
-├── core/                # Config, EventBus (15 typed events), exceptions, interfaces (ABCs), logger
-├── models/              # Pydantic models (study/series/instance) and W/L presets
-├── dicom/               # loader (parallel scan), organizer (group + sort), volume_builder (HU)
+```text
+medical-viewer/
+│
+├── app/                    # Application bootstrap and dependency wiring
+│
+├── core/                   # Configuration, EventBus, interfaces, exceptions
+│
+├── models/                 # Pydantic models and window/level presets
+│
+├── dicom/                  # DICOM loading, organization, and volume building
+│
 ├── services/
-│   ├── dicom_service.py     # load, cache, series selection
-│   └── export_service.py    # 5 exporters + ExportService facade
-├── processing/          # ImageFilter ABC, registry, pipeline, 31 filters
-├── segmentation/        # 5 algorithms, MaskStore            (not yet in the UI)
-├── measurements/        # 7 tools, MeasurementManager
-├── visualization/       # HU histogram computation
-├── rendering/           # transfer functions, VTK volume renderer, surface extractor
-├── plugins/             # PluginManager                      (not yet wired at startup)
+│   ├── dicom_service.py    # DICOM loading and series management
+│   └── export_service.py   # Image, volume, and surface exporters
+│
+├── processing/             # Image filters, registry, and pipelines
+│
+├── segmentation/           # Segmentation algorithms and MaskStore
+│
+├── measurements/           # Measurement tools and manager
+│
+├── visualization/          # Histogram computation and analysis
+│
+├── rendering/              # VTK volume rendering and surface extraction
+│
+├── plugins/                # Plugin management framework
+│
 ├── ui/
 │   ├── main_window.py
-│   ├── widgets/         # slice_viewer, viewport_grid, volume_viewport
-│   ├── panels/          # study_browser, metadata, processing, measurements, histogram
-│   └── dialogs/         # export_dialog
-├── resources/themes/    # dark.qss
-├── tests/unit/          # pytest unit tests
-├── main.py              # entry point
+│   ├── widgets/             # Slice viewers and viewport components
+│   ├── panels/              # Study browser, metadata, processing, etc.
+│   └── dialogs/             # Export dialogs
+│
+├── resources/
+│   └── themes/              # Application stylesheets
+│
+├── tests/
+│   └── unit/                # Unit tests
+│
+├── main.py                  # Application entry point
 ├── pyproject.toml
 └── requirements.txt
 ```
-
-About 9,300 lines of production code in 59 modules, and 2,200 lines of tests.
-
----
-
-## Architecture
-
-Four layers; each depends only on the ones below it.
-
-```
-Presentation   ui/                       Qt widgets, no business logic
-Service        services/                 DicomService, ExportService
-Domain         dicom/ processing/ segmentation/ measurements/ rendering/ visualization/
-Infrastructure core/                     EventBus, config, logging, exceptions, interfaces
-```
-
-- **Event bus.** Modules communicate through typed events (`StudyLoadedEvent`, `WindowLevelChangedEvent`, ...) rather than calling each other. The bus is plain Python, so non-UI code is testable without Qt.
-- **Interfaces.** Subsystems are defined as ABCs in `core/interfaces.py` (`IExporter`, `IImageFilter`, ...).
-- **Strategy + registry for filters.** A filter is one class that declares its parameters; the UI builds its controls from them, so adding a filter needs no UI code.
-- **Dependency injection.** Services are created at startup and passed into the UI.
-- **Lazy loading.** The directory scan uses `stop_before_pixels=True`; pixel data is read only when a series is selected.
-
-### Qt threading rule
-
-Background threads must not touch widgets. Use `QMetaObject.invokeMethod(self, "_slot", Qt.QueuedConnection)` or `postEvent`, and **decorate the target method with `@Slot()`**. Without `@Slot()`, PySide6 silently ignores the call: nothing updates and no error is shown.
-
-### Adding a filter
-
-```python
-# processing/filters/my_filters.py
-from processing.base import FilterParam, ImageFilter
-
-class MyFilter(ImageFilter):
-    @property
-    def name(self): return "My Filter"
-    @property
-    def category(self): return "Contrast"
-    @property
-    def params(self): return [FilterParam(name="strength", label="Strength",
-                                          type="float", default=1.0,
-                                          minimum=0.0, maximum=5.0, step=0.1)]
-    def _apply(self, image, strength=1.0, **_):
-        return (image * strength).astype("float32")
-```
-
-Then add the class to the list in `processing/registry.py`. It appears in the panel automatically.
 
 ---
 
 ## Testing
 
+The project uses `pytest` for automated unit testing.
+
+Run the test suite:
+
 ```bash
 pip install pytest
-python -m pytest tests/ -o addopts=""
+python -m pytest tests/
 ```
 
-| File | Passing | Covers |
-|---|---|---|
-| `test_core.py` | 15 | Config, event bus, exceptions |
-| `test_dicom.py` | 11 | Loader, organizer, metadata |
-| `test_volume_builder.py` | 9 | HU conversion, volume shape |
-| `test_processing.py` | 52 | Filters, pipeline |
-| `test_measurements.py` | 48 | Tools, manager |
-| `test_segmentation.py` | 39 | Algorithms, MaskStore |
-| `test_histogram.py` | 19 | Histogram and statistics |
-| `test_rendering.py` | 12 (+27 skipped) | Transfer functions; VTK tests |
-| `test_export.py` | 47 (+6 skipped) | All exporters, async stack export |
+### Test Results
 
-**Current result: 252 passed, 33 skipped, 0 failed.** The 33 skipped tests need VTK and are skipped automatically when it is not installed.
+| Test Module | Passed | Skipped |
+|---|---:|---:|
+| Core | 15 | 0 |
+| DICOM | 11 | 0 |
+| Volume Builder | 9 | 0 |
+| Image Processing | 52 | 0 |
+| Measurements | 48 | 0 |
+| Segmentation | 39 | 0 |
+| Histogram | 19 | 0 |
+| Rendering | 12 | 27 |
+| Export | 47 | 6 |
+| **Total** | **252** | **33** |
 
-What the tests do **not** cover: the Qt UI layer (no GUI is launched) and VTK rendering when VTK is absent. There are no integration tests yet (`tests/integration/` is empty). Treat the UI wiring as verified by code review and manual use, not by the test suite.
+**Current test result: 252 passed, 33 skipped, 0 failed.**
+
+The skipped tests require VTK and are skipped automatically when VTK is unavailable.
+
+> **Testing scope:** The current automated suite focuses on unit testing. The Qt graphical interface is not launched during automated testing, and integration tests have not yet been implemented.
 
 ---
 
 ## Troubleshooting
 
-| Problem | Fix |
+| Problem | Possible Solution |
 |---|---|
-| `ModuleNotFoundError: PySide6` | Activate the virtualenv and run `pip install -r requirements.txt` |
-| 3D quadrant shows "VTK unavailable" | `pip install vtk` |
-| NL-Means fails with a PyWavelets error | `pip install PyWavelets` (listed in requirements) |
-| Panels stay empty / progress stuck at 0% | A method used with `invokeMethod` is missing `@Slot()` |
-| Folder loads with 0 series | Check it contains DICOM files and see the log file |
-| Images too dark or washed out | Right-drag to adjust window/level, or check the histogram band |
+| `ModuleNotFoundError: PySide6` | Activate the virtual environment and install requirements |
+| VTK unavailable in the 3D viewer | Install VTK using `pip install vtk` |
+| NL-Means processing error | Ensure PyWavelets is installed |
+| Empty panels or progress stuck at 0% | Check that Qt methods invoked across threads use `@Slot()` |
+| No series detected | Verify the selected directory contains valid DICOM files |
+| Images appear too dark or washed out | Adjust window/level settings |
 
 ---
 
 ## Roadmap
 
-- [ ] Segmentation panel and paint/erase mode in the viewers
-- [ ] Synchronised crosshair across planes
-- [ ] Window/level preset dropdown in the toolbar
-- [ ] Call plugin discovery at startup
-- [ ] Integration tests (synthetic DICOM -> load -> volume -> export)
-- [ ] Slice cache and background thread pool for processing
-- [ ] User and developer guides in `docs/`
-- [ ] PyInstaller packaging
-- [ ] PACS networking; AI segmentation via the plugin system
+- [ ] Interactive segmentation panel.
+- [ ] Paint and erase segmentation tools.
+- [ ] Synchronized crosshair navigation.
+- [ ] Window/level preset selection in the toolbar.
+- [ ] Plugin discovery during startup.
+- [ ] Integration testing (synthetic DICOM → loading → volume construction → export).
+- [ ] Slice caching and background processing.
+- [ ] Documentation for users and developers.
+- [ ] PyInstaller packaging.
+- [ ] PACS networking support.
+- [ ] AI-based segmentation through the plugin framework.
 
 ---
 
 ## License
 
-MIT.
+This project is licensed under the MIT License.
+
+See the `LICENSE` file for details.
+
+---
+
+## Acknowledgements
+
+Developed as a Bachelor's Degree Project, combining software engineering principles with practical medical image processing and visualization.
